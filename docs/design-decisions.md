@@ -13,7 +13,8 @@ provider behind it (`providers/anthropic.py` maps system prompts, turn merging, 
 stop sequences and streaming events). Model aliases hide upstream names.
 
 **Trade-off.** The OpenAI format becomes the lowest common denominator. Provider-specific features
-(Anthropic content blocks, tool use) need explicit translation work and aren't covered yet.
+need explicit translation work. Tool use is translated (tool definitions, tool calls and tool
+results, streaming included); image content blocks are not yet.
 
 ## 2. Fallback happens only before the first streamed chunk
 

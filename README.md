@@ -86,6 +86,11 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
+Tool calling works through the same API. Send OpenAI-format `tools` and `tool_choice`, and read
+`tool_calls` from the reply (or from streamed deltas); the Anthropic adapter converts both ways,
+including tool results sent back as `tool` messages. Answers are cached per tool set, so a request
+with different tools never reuses another's cached reply.
+
 Every response carries headers describing what the gateway did:
 
 | Header | Meaning |
@@ -221,11 +226,11 @@ deploy/           Docker Compose, Prometheus, Grafana
 
 ## Limitations and roadmap
 
-- The Anthropic adapter translates text chat only; tool calls and images aren't translated yet
-  (the OpenAI adapter passes extra request fields through unchanged).
+- The Anthropic adapter translates text and tool calls; images aren't translated yet (the OpenAI
+  adapter passes extra request fields through unchanged).
 - Circuit breaker state is per process. With several gateway replicas each learns about a failing
   provider on its own; sharing it through Redis is planned.
-- Planned: tool-call translation, an embeddings endpoint, OpenTelemetry traces.
+- Planned: image input for Anthropic, an embeddings endpoint, OpenTelemetry traces.
 
 ## License
 

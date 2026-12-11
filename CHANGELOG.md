@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Tool calling through the Anthropic adapter: OpenAI `tools` and `tool_choice` are converted to
+  Anthropic's format, assistant `tool_calls` and `tool` messages become `tool_use` and `tool_result`
+  blocks (merged into valid alternating turns), and `tool_use` responses, streamed ones included,
+  come back as OpenAI `tool_calls`. The OpenAI adapter passes tool fields through.
+- The mock provider calls the first tool it is offered, so tool calling can be tried without keys.
+
+### Changed
+
+- Cache keys now include `tools` and `tool_choice`, so requests with different tools never share a
+  cached answer. Existing cache entries are not reused after upgrading.
+- Streamed tool calls are assembled and cached like any other answer, and a cached tool call can be
+  replayed as a stream.
+
+### Fixed
+
+- A malformed `tool_calls[].function.arguments` in the conversation history is a 400 error rather
+  than a failed upstream request.
+
 ## [0.1.0] - 2026-11-19
 
 First release.
@@ -29,5 +51,5 @@ First release.
 
 ### Known limitations
 
-- The Anthropic adapter translates text chat only (no tool calls or images).
+- The Anthropic adapter translates text chat only (no tool calls or images). Tool calls are added in the next release.
 - Circuit breaker state is per process.
