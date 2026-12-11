@@ -8,7 +8,6 @@ import os
 import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import TypeVar
 
 import httpx
 import typer
@@ -35,7 +34,6 @@ app.add_typer(db_app, name="db")
 app.add_typer(eval_app, name="eval")
 
 console = Console()
-T = TypeVar("T")
 
 
 def _alembic_config() -> Config:
@@ -48,7 +46,7 @@ def _alembic_config() -> Config:
     raise typer.BadParameter("alembic.ini not found; run from the project root")
 
 
-def _with_store(action: Callable[[KeyStore], Awaitable[T]]) -> T:
+def _with_store[T](action: Callable[[KeyStore], Awaitable[T]]) -> T:
     url = Settings().database_url
     if not url:
         console.print("[red]SWITCHBOARD_DATABASE_URL is not set[/red]")
