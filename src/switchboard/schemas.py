@@ -23,6 +23,9 @@ class ChatMessage(BaseModel):
     role: Role
     content: str | list[dict[str, Any]] | None = None
     name: str | None = None
+    # Assistant turns that called tools, and the tool role's reply to one of those calls.
+    tool_calls: list[dict[str, Any]] | None = None
+    tool_call_id: str | None = None
 
     def text(self) -> str:
         """Flatten content into plain text (multi-part content keeps only text parts)."""
@@ -44,6 +47,8 @@ class ChatCompletionRequest(BaseModel):
     stop: str | list[str] | None = None
     stream: bool = False
     user: str | None = None
+    tools: list[dict[str, Any]] | None = None
+    tool_choice: str | dict[str, Any] | None = None
 
     def stop_list(self) -> list[str] | None:
         if self.stop is None:
@@ -63,9 +68,21 @@ class Usage(BaseModel):
         )
 
 
+class ToolCallFunction(BaseModel):
+    name: str
+    arguments: str  # a JSON document, as OpenAI returns it
+
+
+class ToolCall(BaseModel):
+    id: str
+    type: Literal["function"] = "function"
+    function: ToolCallFunction
+
+
 class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
     content: str | None = None
+    tool_calls: list[ToolCall] | None = None
 
 
 class Choice(BaseModel):
@@ -92,9 +109,24 @@ class ChatCompletionResponse(BaseModel):
         return self.choices[0].message.content or ""
 
 
+class DeltaToolCallFunction(BaseModel):
+    name: str | None = None
+    arguments: str | None = None
+
+
+class DeltaToolCall(BaseModel):
+    """A fragment of a streamed tool call: the first has id and name, later ones argument text."""
+
+    index: int
+    id: str | None = None
+    type: Literal["function"] | None = None
+    function: DeltaToolCallFunction | None = None
+
+
 class Delta(BaseModel):
     role: Literal["assistant"] | None = None
     content: str | None = None
+    tool_calls: list[DeltaToolCall] | None = None
 
 
 class ChunkChoice(BaseModel):

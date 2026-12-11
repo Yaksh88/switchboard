@@ -32,6 +32,8 @@ def exact_key(req: ChatCompletionRequest) -> str:
             "top_p": req.top_p,
             "max_tokens": req.max_tokens,
             "stop": req.stop_list(),
+            "tools": req.tools,
+            "tool_choice": req.tool_choice,
         }
     )
 
@@ -49,6 +51,8 @@ def semantic_namespace(req: ChatCompletionRequest) -> str:
             "top_p": req.top_p,
             "max_tokens": req.max_tokens,
             "stop": req.stop_list(),
+            "tools": req.tools,
+            "tool_choice": req.tool_choice,
         }
     )
     return f"{SEMANTIC_PREFIX}{req.model}:{context}"

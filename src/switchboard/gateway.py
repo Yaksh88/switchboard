@@ -33,6 +33,8 @@ from switchboard.schemas import (
     ChatCompletionResponse,
     Choice,
     FinishReason,
+    ToolCall,
+    ToolCallFunction,
     Usage,
 )
 from switchboard.tokens import estimate_tokens
@@ -246,6 +248,7 @@ class Gateway:
             return
 
         parts: list[str] = []
+        calls: dict[int, dict[str, str]] = {}  # streamed tool calls, assembled from fragments
         usage: Usage | None = None
         finish: FinishReason | None = None
         async for chunk in self.router.stream(req, ctx):
@@ -254,6 +257,12 @@ class Gateway:
             for choice in chunk.choices:
                 parts.append(choice.delta.content or "")
                 finish = choice.finish_reason or finish
+                for fragment in choice.delta.tool_calls or []:
+                    call = calls.setdefault(fragment.index, {"id": "", "name": "", "arguments": ""})
+                    call["id"] = fragment.id or call["id"]
+                    if fragment.function:
+                        call["name"] = fragment.function.name or call["name"]
+                        call["arguments"] += fragment.function.arguments or ""
             usage = chunk.usage or usage
             yield chunk
 
@@ -266,7 +275,19 @@ class Gateway:
                 model=req.model,
                 choices=[
                     Choice(
-                        message=AssistantMessage(content="".join(parts)),
+                        message=AssistantMessage(
+                            content="".join(parts) or (None if calls else ""),
+                            tool_calls=[
+                                ToolCall(
+                                    id=call["id"],
+                                    function=ToolCallFunction(
+                                        name=call["name"], arguments=call["arguments"]
+                                    ),
+                                )
+                                for _, call in sorted(calls.items())
+                            ]
+                            or None,
+                        ),
                         finish_reason=finish or "stop",
                     )
                 ],
