@@ -1,6 +1,6 @@
 [project]
 name = "switchboard"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted LLM gateway with routing, caching, rate limiting, cost tracking and evals."
 readme = "README.md"
 license = "MIT"
