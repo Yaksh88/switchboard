@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -9,6 +10,7 @@ updates:
         patterns: ["*"]
   - package-ecosystem: npm
     directory: /dashboard
+    target-branch: develop
     schedule:
       interval: weekly
     groups:
@@ -16,9 +18,18 @@ updates:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
   - package-ecosystem: docker
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
+    ignore:
+      # Base images follow the Python version pinned in .python-version and the LTS line of
+      # Node; those are bumped by hand together with the code that depends on them.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
