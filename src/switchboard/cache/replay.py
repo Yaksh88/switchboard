@@ -7,6 +7,8 @@ from switchboard.schemas import (
     ChatCompletionResponse,
     ChunkChoice,
     Delta,
+    DeltaToolCall,
+    DeltaToolCallFunction,
     new_completion_id,
 )
 
@@ -26,6 +28,28 @@ async def replay_as_chunks(resp: ChatCompletionResponse) -> AsyncIterator[ChatCo
             id=chunk_id,
             model=resp.model,
             choices=[ChunkChoice(delta=Delta(content=text[start : start + CHUNK_CHARS]))],
+        )
+    calls = (resp.choices[0].message.tool_calls if resp.choices else None) or []
+    for index, call in enumerate(calls):
+        yield ChatCompletionChunk(
+            id=chunk_id,
+            model=resp.model,
+            choices=[
+                ChunkChoice(
+                    delta=Delta(
+                        tool_calls=[
+                            DeltaToolCall(
+                                index=index,
+                                id=call.id,
+                                type="function",
+                                function=DeltaToolCallFunction(
+                                    name=call.function.name, arguments=call.function.arguments
+                                ),
+                            )
+                        ]
+                    )
+                )
+            ],
         )
     finish = resp.choices[0].finish_reason if resp.choices else "stop"
     yield ChatCompletionChunk(

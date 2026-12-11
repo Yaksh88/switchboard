@@ -200,3 +200,73 @@ def test_redis_outage_degrades_to_uncached_requests(make_client: ClientFactory) 
     resp = chat(client, "ping")
     assert resp.status_code == 200
     assert resp.json()["choices"][0]["message"]["content"] == "echo: ping"
+
+
+TOOL = {
+    "type": "function",
+    "function": {"name": "get_weather", "parameters": {"type": "object", "properties": {}}},
+}
+
+
+def stream_tool_call(client: TestClient, text_: str, **extra: Any) -> dict[str, Any]:
+    """Stream a request and reassemble the first tool call from its fragments."""
+    body = {
+        "model": "mock",
+        "stream": True,
+        "messages": [{"role": "user", "content": text_}],
+        **extra,
+    }
+    name, arguments, finish = "", "", None
+    with client.stream("POST", "/v1/chat/completions", json=body) as resp:
+        for line in resp.iter_lines():
+            if not line.startswith("data: ") or line == "data: [DONE]":
+                continue
+            for choice in json.loads(line[6:]).get("choices", []):
+                finish = choice.get("finish_reason") or finish
+                for fragment in choice["delta"].get("tool_calls", []):
+                    function = fragment.get("function", {})
+                    name = function.get("name") or name
+                    arguments += function.get("arguments") or ""
+    return {"name": name, "arguments": arguments, "finish_reason": finish}
+
+
+def test_tool_call_answers_are_cached_and_replayed_as_a_stream(
+    make_client: ClientFactory, redis_url: str, sync_redis: SyncRedis
+) -> None:
+    client = cached_client(make_client, redis_url)
+    first = chat(client, "weather in Rome?", tools=[TOOL])
+    assert first.headers["x-switchboard-cache"] == "miss"
+
+    replayed = stream_tool_call(client, "weather in Rome?", tools=[TOOL])
+    assert replayed["name"] == "get_weather"
+    assert json.loads(replayed["arguments"]) == {"echo": "weather in Rome?"}
+    assert replayed["finish_reason"] == "tool_calls"
+
+
+def test_a_streamed_tool_call_is_cached_with_its_assembled_arguments(
+    make_client: ClientFactory, redis_url: str, sync_redis: SyncRedis
+) -> None:
+    client = cached_client(make_client, redis_url)
+    live = stream_tool_call(client, "weather in Oslo?", tools=[TOOL])
+    assert live["name"] == "get_weather"
+
+    hit = chat(client, "weather in Oslo?", tools=[TOOL])
+    assert hit.headers["x-switchboard-cache"] == "exact"
+    message = hit.json()["choices"][0]["message"]
+    assert message["content"] is None
+    (call,) = message["tool_calls"]
+    assert call["function"]["name"] == "get_weather"
+    assert json.loads(call["function"]["arguments"]) == {"echo": "weather in Oslo?"}
+    assert hit.json()["choices"][0]["finish_reason"] == "tool_calls"
+
+
+def test_requests_with_and_without_tools_do_not_share_cache_entries(
+    make_client: ClientFactory, redis_url: str, sync_redis: SyncRedis
+) -> None:
+    client = cached_client(make_client, redis_url)
+    plain = chat(client, "same words")
+    with_tools = chat(client, "same words", tools=[TOOL])
+
+    assert with_tools.headers["x-switchboard-cache"] == "miss"
+    assert plain.json()["choices"][0]["message"]["content"] == "echo: same words"
+    assert with_tools.json()["choices"][0]["message"]["tool_calls"]
